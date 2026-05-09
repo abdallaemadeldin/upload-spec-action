@@ -1,4 +1,4 @@
-name: "Outworx Docs — Upload Spec"
+name: "Outworx Docs Upload Spec"
 author: "Outworx Docs"
 description: >
   Push an OpenAPI / Swagger / GraphQL spec to a project version on Outworx Docs.
