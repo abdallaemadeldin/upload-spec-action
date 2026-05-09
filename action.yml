@@ -1,8 +1,6 @@
 name: "Outworx Docs Upload Spec"
 author: "Outworx Docs"
-description: >
-  Push an OpenAPI / Swagger / GraphQL spec to a project version on Outworx Docs.
-  Wraps the @outworx/cli npm package — same flags, same exit codes.
+description: "Push an OpenAPI / Swagger / GraphQL spec to a project version on Outworx Docs. Wraps @outworx/cli."
 
 branding:
   icon: "upload-cloud"
