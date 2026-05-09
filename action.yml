@@ -1,0 +1,101 @@
+name: "Outworx Docs — Upload Spec"
+author: "Outworx Docs"
+description: >
+  Push an OpenAPI / Swagger / GraphQL spec to a project version on Outworx Docs.
+  Wraps the @outworx/cli npm package — same flags, same exit codes.
+
+branding:
+  icon: "upload-cloud"
+  color: "purple"
+
+inputs:
+  token:
+    description: >
+      Personal access token (otwx_pat_...) or per-project upload token (otwx_...).
+      Store as a repo secret and pass via ${{ secrets.OUTWORX_TOKEN }}.
+    required: true
+  project:
+    description: "Project slug (e.g. payments-api)."
+    required: true
+  spec:
+    description: "Path to the spec file relative to the workflow checkout."
+    required: true
+  version:
+    description: "Optional version label. Defaults to the project's current default version."
+    required: false
+    default: ""
+  base-url:
+    description: "Override the API base URL. Mostly for self-hosted setups."
+    required: false
+    default: "https://docs.outworx.io"
+  preview:
+    description: >
+      When 'true', push as a PR preview — won't become the default and expires after 14 days.
+      Requires a personal access token (PATs only — upload tokens can't push previews).
+    required: false
+    default: "false"
+  pr:
+    description: "PR number for the preview banner. Only used when preview=true."
+    required: false
+    default: ""
+  commit:
+    description: "Commit SHA for the preview banner. Only used when preview=true."
+    required: false
+    default: ""
+  branch:
+    description: "Branch name for the preview banner. Only used when preview=true."
+    required: false
+    default: ""
+  cli-version:
+    description: >
+      Pin a specific @outworx/cli version. Defaults to the latest matching v0.x —
+      bump the major when the wire format changes.
+    required: false
+    default: "^0.1.0"
+
+# Composite action so we don't ship a Docker image for what is, fundamentally,
+# a 30-line `npx` invocation. Composite means the runner already has Node 20+,
+# which is true on every modern github-hosted runner image.
+runs:
+  using: "composite"
+  steps:
+    - name: Resolve preview flags
+      id: resolve
+      shell: bash
+      run: |
+        # Build the optional preview args once, in bash, so the
+        # `outworx push` invocation below stays readable. Empty
+        # inputs collapse to empty strings — npx treats consecutive
+        # whitespace as nothing, so trailing empties are harmless.
+        FLAGS=""
+        if [ "${{ inputs.preview }}" = "true" ]; then
+          FLAGS="$FLAGS --preview"
+          if [ -n "${{ inputs.pr }}" ]; then
+            FLAGS="$FLAGS --pr ${{ inputs.pr }}"
+          fi
+          if [ -n "${{ inputs.commit }}" ]; then
+            FLAGS="$FLAGS --commit ${{ inputs.commit }}"
+          fi
+          if [ -n "${{ inputs.branch }}" ]; then
+            FLAGS="$FLAGS --branch ${{ inputs.branch }}"
+          fi
+        fi
+        if [ -n "${{ inputs.version }}" ]; then
+          FLAGS="$FLAGS --version ${{ inputs.version }}"
+        fi
+        echo "flags=$FLAGS" >> "$GITHUB_OUTPUT"
+
+    - name: Push spec
+      shell: bash
+      env:
+        OUTWORX_TOKEN: ${{ inputs.token }}
+      run: |
+        # `npx -y` skips the install-prompt that'd hang the runner.
+        # Pinning to `cli-version` (default `^0.1.0`) lets users opt
+        # into wire-format changes deliberately rather than getting
+        # silently upgraded mid-CI run.
+        npx -y "@outworx/cli@${{ inputs.cli-version }}" push \
+          "${{ inputs.spec }}" \
+          --project "${{ inputs.project }}" \
+          --base-url "${{ inputs.base-url }}" \
+          ${{ steps.resolve.outputs.flags }}
